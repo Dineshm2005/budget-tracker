@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Budget Tracker</title>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #b98ad8;
+    }
+
+    .app {
+      max-width: 500px;
+      background: #fff;
+      margin: 30px auto;
+      padding: 20px;
+      border-radius: 10px;
+    }
+
+    h1 {
+      text-align: center;
+    }
+
+    .form input,
+    .form select {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      background: #333;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      margin-top: 5px;
+    }
+
+    .filter select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 10px;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px;
+      margin: 5px 0;
+      border-radius: 5px;
+    }
+
+    .income {
+      border-left: 5px solid green;
+      color: green;
+    }
+
+    .expense {
+      border-left: 5px solid red;
+      color: red;
+    }
+
+    .totals p {
+      font-weight: bold;
+    }
+
+    canvas {
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="app">
+  <h1>💰 Budget Tracker</h1>
+
+  <!-- Add Transaction -->
+  <div class="form">
+    <input type="text" id="desc" placeholder="Description">
+    <input type="number" id="amount" placeholder="Amount">
+    <select id="type">
+      <option value="income">Income</option>
+      <option value="expense">Expense</option>
+    </select>
+    <button onclick="addTransaction()">Add Transaction</button>
+  </div>
+
+  <!-- Filter -->
+  <div class="filter">
+    <select id="filter" onchange="renderTransactions()">
+      <option value="all">All</option>
+      <option value="income">Income</option>
+      <option value="expense">Expense</option>
+    </select>
+  </div>
+
+  <!-- Totals -->
+  <div class="totals">
+    <p>Income: ₹<span id="income">0</span></p>
+    <p>Expense: ₹<span id="expense">0</span></p>
+    <p>Balance: ₹<span id="balance">0</span></p>
+  </div>
+
+  <!-- Transaction List -->
+  <ul id="list"></ul>
+
+  <!-- Chart -->
+  <canvas id="chart"></canvas>
+</div>
+
+<script>
+let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+let chart;
+
+function addTransaction() {
+  const desc = document.getElementById("desc").value;
+  const amount = Number(document.getElementById("amount").value);
+  const type = document.getElementById("type").value;
+
+  if (desc === "" || amount === 0) {
+    alert("Please fill all fields");
+    return;
+  }
+
+  const transaction = {
+    id: Date.now(),
+    desc: desc,
+    amount: amount,
+    type: type
+  };
+
+  transactions.push(transaction);
+  saveAndRender();
+
+  document.getElementById("desc").value = "";
+  document.getElementById("amount").value = "";
+}
+
+function deleteTransaction(id) {
+  transactions = transactions.filter(t => t.id !== id);
+  saveAndRender();
+}
+
+function saveAndRender() {
+  localStorage.setItem("transactions", JSON.stringify(transactions));
+  renderTransactions();
+  calculateTotals();
+  drawChart();
+}
+
+function renderTransactions() {
+  const list = document.getElementById("list");
+  const filter = document.getElementById("filter").value;
+  list.innerHTML = "";
+
+  transactions
+    .filter(t => filter === "all" || t.type === filter)
+    .forEach(t => {
+      const li = document.createElement("li");
+      li.className = t.type;
+      li.innerHTML = `
+        ${t.desc} ₹${t.amount}
+        <button onclick="deleteTransaction(${t.id})">❌</button>
+      `;
+      list.appendChild(li);
+    });
+}
+
+function calculateTotals() {
+  let income = 0;
+  let expense = 0;
+
+  for (let t of transactions) {
+    if (t.type === "income") {
+      income += t.amount;
+    } else {
+      expense += t.amount;
+    }
+  }
+
+  document.getElementById("income").innerText = income;
+  document.getElementById("expense").innerText = expense;
+  document.getElementById("balance").innerText = income - expense;
+}
+
+function drawChart() {
+  const income = transactions
+    .filter(t => t.type === "income")
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const expense = transactions
+    .filter(t => t.type === "expense")
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  if (chart) {
+    chart.destroy();
+  }
+
+  const ctx = document.getElementById("chart");
+  chart = new Chart(ctx, {
+    type: "pie",
+    data: {
+      labels: ["Income", "Expense"],
+      datasets: [{
+        data: [income, expense],
+        backgroundColor: ["green", "red"]
+      }]
+    }
+  });
+}
+
+saveAndRender();
+</script>
+
+</body>
+</html>
